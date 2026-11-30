@@ -30,7 +30,7 @@ There is no proxy, no `delegatecall` to untrusted code (only to our own immutabl
 | 7 | Reentrancy through token callbacks | Transient-storage `nonReentrant` on every state-changing entry point; CEI (shares burned before the unlock) | `test_reentrancy_blocked` |
 | 8 | Callback abuse (calling `unlockCallback` / hook callbacks directly) | `onlyPoolManager`; the PoolManager only calls `unlockCallback` on the contract that called `unlock` | `test_callbacks_onlyPoolManager`, `test_beforeSwap_onlyPoolManager` |
 | 9 | Foreign pools attaching the hook to reuse its state | `beforeInitialize` always reverts; v4 skips it only when the hook itself initialises (in `initializePool`) | `test_foreignPoolCannotUseHook` |
-| 10 | Rounding drift / free value | All share maths rounds in the vault's favour (deposit shares down, withdraw liquidity down) | `testFuzz_depositWithdraw_neverProfits`, `invariant_nav_backs_supply` |
+| 10 | Rounding drift / free value | All share maths rounds in the vault's favour (deposit shares down, withdraw liquidity down) | `testFuzz_depositWithdraw_neverProfits`, `invariant_nav_matches_independent_recomputation` |
 | 11 | Accounting desync between hook and PoolManager | Every slice is exactly one salted position; idle is ERC-6909 claims; rolls/withdrawals settle **net** deltas so `unlock` would revert on any mismatch | `invariant_positions_reconcile`, `invariant_weights_and_allocs_sum_to_one` |
 
 ## Residual risks (stated honestly)

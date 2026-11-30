@@ -13,7 +13,9 @@ import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
 
 import {NoRegretHook} from "../../src/NoRegretHook.sol";
 import {INoRegretHook} from "../../src/interfaces/INoRegretHook.sol";
+import {SleeveMath} from "../../src/libraries/SleeveMath.sol";
 import {MockOracle} from "../../src/oracle/MockOracle.sol";
+import {NoRegretLens} from "../../src/periphery/NoRegretLens.sol";
 import {NoRegretFixture} from "../utils/NoRegretFixture.sol";
 
 contract NoRegretHandler is CommonBase, StdCheats, StdUtils {
@@ -122,6 +124,7 @@ contract NoRegretInvariantTest is NoRegretFixture {
     using StateLibrary for IPoolManager;
 
     NoRegretHandler handler;
+    NoRegretLens lens;
     address[] actors;
     address[] curatorAddrs;
 
@@ -149,6 +152,7 @@ contract NoRegretInvariantTest is NoRegretFixture {
 
         handler = new NoRegretHandler(hook, oracle, swapRouter, poolManager, token0, token1, actors, curatorAddrs);
         oracle.setPusher(address(handler), true);
+        lens = new NoRegretLens();
         targetContract(address(handler));
     }
 
@@ -201,14 +205,18 @@ contract NoRegretInvariantTest is NoRegretFixture {
         assertEq(token1.balanceOf(address(hook)), 0);
     }
 
-    /// Shares are always backed: if shares exist, NAV is positive and each share's value is >= its initial value
-    /// minus the losses a market can impose (here: NAV per share never collapses to ~0).
-    function invariant_nav_backs_supply() public view {
-        if (hook.totalSupply() == 0) return;
-        uint256 nav = hook.totalValue();
-        assertGt(nav, 0);
-        // initial price: 1 share ~ 1e-3 token1 unit (virtual offset 1e3); allow for heavy IL but not collapse
-        assertGt(nav * 1e3 * 10, hook.totalSupply() / 1e3, "NAV per share did not collapse");
+    /// Shares are always backed, and the hook's NAV equals an independent recomputation: idle claims plus every
+    /// slice's position amounts and uncollected fees, read straight from the PoolManager (via the Lens).
+    function invariant_nav_matches_independent_recomputation() public view {
+        if (hook.totalSupply() != 0) assertGt(hook.totalValue(), 0, "shares are backed");
+        (uint160 p,) = oracle.latestSqrtPriceX96();
+        (uint256 i0, uint256 i1) = hook.idleBalances();
+        uint256 sum = SleeveMath.value(i0, i1, p);
+        NoRegretLens.CuratorView[] memory v = lens.curators(hook);
+        for (uint256 i; i < v.length; ++i) {
+            sum += v[i].value;
+        }
+        assertApproxEqAbs(hook.totalValue(), sum, 16, "NAV bookkeeping");
     }
 
     /// Rolls keep working under random flow (the guard should essentially never trip with an arbitraged oracle).
