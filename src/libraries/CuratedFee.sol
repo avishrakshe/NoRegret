@@ -16,7 +16,7 @@ library CuratedFee {
         uint24 minFee,
         uint24 maxFee,
         uint24 fallbackFee
-    ) internal pure returns (uint24 fee) {
+    ) public pure returns (uint24 fee) {
         uint256 n = votes.length;
         // Insertion sort of indices by vote (n <= 8, so O(n^2) is cheap and bounded).
         uint256[] memory idx = new uint256[](n);

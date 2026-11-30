@@ -34,7 +34,7 @@ library Hedge {
         uint256 etaWad,
         uint256 clipWad,
         uint256 minWeightWad
-    ) internal pure returns (uint256[] memory out) {
+    ) public pure returns (uint256[] memory out) {
         uint256 n = weights.length;
         if (scores.length != n || active.length != n) revert LengthMismatch();
         if (n == 0 || !active[0]) revert BenchmarkInactive();
@@ -69,7 +69,7 @@ library Hedge {
     ///      shared pro-rata to weight among free slots; at most `n` rounds. Infeasible bounds are relaxed to the
     ///      uniform allocation (e.g. a lone curator with cap 50% still gets 100%).
     function allocate(uint256[] memory weights, bool[] memory active, uint256 floorWad, uint256 capWad)
-        internal
+        public
         pure
         returns (uint256[] memory alloc)
     {
