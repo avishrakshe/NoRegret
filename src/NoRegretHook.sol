@@ -52,8 +52,6 @@ contract NoRegretHook is BaseHook, IUnlockCallback, ERC20, ReentrancyGuardTransi
     /// @dev ERC-4626-style virtual offset: an inflation attack must donate ~1e3x the victim's deposit.
     uint256 internal constant VIRTUAL_SHARES = 1e3;
     uint256 internal constant VIRTUAL_ASSETS = 1;
-    /// @dev Relative haircut on deployable inventory so add-liquidity round-ups can never overdraw (1e-9).
-    uint256 internal constant DEPLOY_HAIRCUT = 1e9;
 
     /*//////////////////////////////////////////////////////////////
                                  STORAGE
@@ -432,7 +430,7 @@ contract NoRegretHook is BaseHook, IUnlockCallback, ERC20, ReentrancyGuardTransi
         // 4. performance fees as freshly minted shares (high-water mark)
         _payPerformanceFees(ctx);
         // 5. re-add every slice at its curator's latest range with its target capital
-        _deploy(ctx, alloc);
+        _deploy(ctx, alloc, cfg.maxRollDeviationTicks / 2);
         // 6. settle only the NET change of the idle buffer; keeper reward leaves as ERC-20
         _settleClaims(_poolKey.currency0, int256(ctx.avail0) - int256(ctx.idle0));
         _settleClaims(_poolKey.currency1, int256(ctx.avail1) - int256(ctx.idle1));
@@ -522,40 +520,26 @@ contract NoRegretHook is BaseHook, IUnlockCallback, ERC20, ReentrancyGuardTransi
         }
     }
 
-    /// @dev Re-adds every active slice with its target capital. Liquidity is sized at spot (where the PoolManager
-    ///      prices the add) and scaled down uniformly to the inventory available; the leftover stays idle as
-    ///      ERC-6909 claims. Snapshots for next epoch's score use the ORACLE price.
-    function _deploy(RollCtx memory ctx, uint256[] memory alloc) internal {
-        uint256[] memory liq = new uint256[](ctx.n);
-        uint256[2] memory need;
-        for (uint256 i; i < ctx.n; ++i) {
-            if (!ctx.active[i] || alloc[i] == 0) continue;
-            uint256[3] memory p =
-                SliceLib.plan(_curators[i], ctx.sqrtSpot, ctx.sqrtOracle, ctx.nav.mulDiv(alloc[i], WAD));
-            liq[i] = p[0];
-            need[0] += p[1];
-            need[1] += p[2];
-        }
-        uint256 scale = FixedPointMathLib.min(_fit(ctx.avail0, need[0], ctx.n), _fit(ctx.avail1, need[1], ctx.n));
-        scale = scale.mulDiv(WAD - DEPLOY_HAIRCUT, WAD);
-        for (uint256 i; i < ctx.n; ++i) {
-            uint256 L = liq[i].mulDiv(scale, WAD);
-            if (L != 0) _addSlice(ctx, i, uint128(L));
-        }
-    }
-
-    function _addSlice(RollCtx memory ctx, uint256 i, uint128 L) internal {
-        (uint256 s0, uint256 s1) =
-            SliceLib.add(poolManager, _poolKey, _curators[i], i, L, ctx.sqrtOracle, ctx.nextEpoch);
-        ctx.avail0 -= s0;
-        ctx.avail1 -= s1;
-    }
-
-    /// @dev Largest WAD scale such that `need · scale` fits in `avail` minus a few wei of round-up margin.
-    function _fit(uint256 avail, uint256 need, uint256 n) internal pure returns (uint256) {
-        if (need == 0) return WAD;
-        uint256 margin = 2 * n + 2;
-        return FixedPointMathLib.min(WAD, (avail > margin ? avail - margin : 0).mulDiv(WAD, need));
+    /// @dev Re-adds every active slice with its target capital (see {SliceLib.deploy}): plan at spot, rebalance the
+    ///      inventory with a bounded zero-fee self-swap, scale to inventory, add. Leftover stays idle as claims.
+    function _deploy(RollCtx memory ctx, uint256[] memory alloc, int24 maxSwapTicks) internal {
+        (ctx.avail0, ctx.avail1) = SliceLib.deploy(
+            poolManager,
+            _poolKey,
+            _curators,
+            SliceLib.DeployArgs(
+                ctx.n,
+                ctx.nav,
+                ctx.sqrtSpot,
+                ctx.sqrtOracle,
+                ctx.avail0,
+                ctx.avail1,
+                ctx.nextEpoch,
+                maxSwapTicks,
+                ctx.active,
+                alloc
+            )
+        );
     }
 
     /// @dev Capital-weighted median of curators' fee votes (inactive ones have zero allocation).

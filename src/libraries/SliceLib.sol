@@ -7,9 +7,9 @@ import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
-import {PoolId} from "@uniswap/v4-core/src/types/PoolId.sol";
+import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
-import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
+import {ModifyLiquidityParams, SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
 import {INoRegretHook} from "../interfaces/INoRegretHook.sol";
@@ -24,6 +24,7 @@ import {SleeveMath} from "./SleeveMath.sol";
 library SliceLib {
     using FixedPointMathLib for uint256;
     using StateLibrary for IPoolManager;
+    using PoolIdLibrary for PoolKey;
 
     uint256 internal constant WAD = 1e18;
     uint128 internal constant UNIT_LIQUIDITY = 1e18;
@@ -149,45 +150,125 @@ library SliceLib {
         c.liquidity = remaining;
     }
 
-    /// @notice Applies a pending range proposal and sizes the liquidity worth `target` (token1 units at the
-    ///         oracle price) for the range at the current SPOT price, where the PoolManager will price the add.
-    /// @return r [L, need0, need1]: liquidity before inventory scaling and the tokens it requires (rounded up)
-    function plan(INoRegretHook.Curator storage c, uint160 spot, uint160 oracleP, uint256 target)
-        public
-        returns (uint256[3] memory r)
-    {
-        if (c.nextTickLower != c.nextTickUpper) {
-            (c.tickLower, c.tickUpper) = (c.nextTickLower, c.nextTickUpper);
-            (c.nextTickLower, c.nextTickUpper) = (0, 0);
-        }
-        (uint256 u0, uint256 u1) = SleeveMath.amountsForLiquidity(spot, c.tickLower, c.tickUpper, UNIT_LIQUIDITY);
-        uint256 unitValue = SleeveMath.value(u0, u1, oracleP);
-        if (unitValue == 0) return r;
-        r[0] = target.mulDiv(UNIT_LIQUIDITY, unitValue);
-        r[1] = u0.mulDivUp(r[0], UNIT_LIQUIDITY);
-        r[2] = u1.mulDivUp(r[0], UNIT_LIQUIDITY);
+    /// @notice Inputs for {deploy}.
+    struct DeployArgs {
+        uint256 n; // curator slots
+        uint256 nav; // vault value to deploy, token1 units at the oracle price
+        uint160 sqrtSpot; // pool price (where adds are priced)
+        uint160 sqrtOracle; // oracle price (valuation + snapshots)
+        uint256 avail0; // liquid inventory
+        uint256 avail1;
+        uint256 nextEpoch;
+        int24 maxSwapTicks; // price-impact bound of the inventory rebalance swap (0 disables it)
+        bool[] active;
+        uint256[] alloc; // WAD capital fractions
     }
 
-    /// @notice Adds `L` liquidity to slice `i` and snapshots its start amounts at the ORACLE price.
-    /// @return spent0 token0 paid into the pool
-    /// @return spent1 token1 paid into the pool
-    function add(
+    /// @notice Re-adds every active slice with `alloc_i · nav` of capital at its curator's latest range.
+    /// @dev 1) Plan liquidity per slice at spot. 2) If the inventory ratio does not match what the ranges need,
+    ///      swap the excess token against the REST of the pool (our slices are out at this point) up to a hard
+    ///      price limit of `maxSwapTicks`. The hook's own swaps skip its `beforeSwap`, so they pay the pool's base
+    ///      LP fee (0 for this dynamic-fee pool): the only cost is bounded price impact. 3) Re-plan at the new spot,
+    ///      scale uniformly to the inventory, add. Whatever cannot be placed stays idle as ERC-6909 claims.
+    /// @return avail0 inventory left after the adds (becomes idle)
+    /// @return avail1 idem
+    function deploy(IPoolManager pm, PoolKey storage key, INoRegretHook.Curator[8] storage cs, DeployArgs memory a)
+        public
+        returns (uint256 avail0, uint256 avail1)
+    {
+        uint256[] memory liq = new uint256[](a.n);
+        uint256[2] memory need = _planAll(cs, a, liq);
+        if (a.maxSwapTicks > 0 && _rebalance(pm, key, a, need)) need = _planAll(cs, a, liq);
+        uint256 scale = FixedPointMathLib.min(_fit(a.avail0, need[0], a.n), _fit(a.avail1, need[1], a.n));
+        scale = scale.mulDiv(WAD - 1e9, WAD); // 1e-9 haircut: add-liquidity round-ups can never overdraw
+        for (uint256 i; i < a.n; ++i) {
+            uint256 L = liq[i].mulDiv(scale, WAD);
+            if (L != 0) _add(pm, key, cs[i], i, uint128(L), a);
+        }
+        return (a.avail0, a.avail1);
+    }
+
+    function _planAll(INoRegretHook.Curator[8] storage cs, DeployArgs memory a, uint256[] memory liq)
+        private
+        returns (uint256[2] memory need)
+    {
+        for (uint256 i; i < a.n; ++i) {
+            liq[i] = 0;
+            if (!a.active[i] || a.alloc[i] == 0) continue;
+            INoRegretHook.Curator storage c = cs[i];
+            if (c.nextTickLower != c.nextTickUpper) {
+                (c.tickLower, c.tickUpper) = (c.nextTickLower, c.nextTickUpper);
+                (c.nextTickLower, c.nextTickUpper) = (0, 0);
+            }
+            (uint256 u0, uint256 u1) =
+                SleeveMath.amountsForLiquidity(a.sqrtSpot, c.tickLower, c.tickUpper, UNIT_LIQUIDITY);
+            uint256 unitValue = SleeveMath.value(u0, u1, a.sqrtOracle);
+            if (unitValue == 0) continue;
+            uint256 L = a.nav.mulDiv(a.alloc[i], WAD).mulDiv(UNIT_LIQUIDITY, unitValue);
+            liq[i] = L;
+            need[0] += u0.mulDivUp(L, UNIT_LIQUIDITY);
+            need[1] += u1.mulDivUp(L, UNIT_LIQUIDITY);
+        }
+    }
+
+    /// @dev Swaps inventory toward the token ratio the planned ranges need, bounded by `maxSwapTicks`.
+    function _rebalance(IPoolManager pm, PoolKey storage key, DeployArgs memory a, uint256[2] memory need)
+        private
+        returns (bool)
+    {
+        PoolKey memory k = key;
+        if (pm.getLiquidity(k.toId()) == 0) return false; // nothing to trade against
+        (bool zeroForOne, uint256 amountIn) = _rebalanceAmount(a, need);
+        if (amountIn == 0) return false;
+        int24 spotTick = TickMath.getTickAtSqrtPrice(a.sqrtSpot);
+        uint160 limit = TickMath.getSqrtPriceAtTick(zeroForOne ? spotTick - a.maxSwapTicks : spotTick + a.maxSwapTicks);
+        BalanceDelta d = pm.swap(k, SwapParams(zeroForOne, -int256(amountIn), limit), "");
+        a.avail0 = uint256(int256(a.avail0) + d.amount0());
+        a.avail1 = uint256(int256(a.avail1) + d.amount1());
+        (a.sqrtSpot,,,) = pm.getSlot0(k.toId());
+        return true;
+    }
+
+    /// @dev Value gap between the inventory's token0 share and the share the planned ranges need.
+    function _rebalanceAmount(DeployArgs memory a, uint256[2] memory need)
+        private
+        pure
+        returns (bool zeroForOne, uint256 amountIn)
+    {
+        uint256 v0 = SleeveMath.value(a.avail0, 0, a.sqrtOracle);
+        uint256 total = v0 + a.avail1;
+        uint256 needV0 = SleeveMath.value(need[0], 0, a.sqrtOracle);
+        if (total == 0 || needV0 + need[1] == 0) return (false, 0);
+        uint256 target0 = total.mulDiv(needV0, needV0 + need[1]);
+        zeroForOne = v0 > target0; // too much token0 -> sell token0
+        uint256 gap = zeroForOne ? v0 - target0 : target0 - v0;
+        if (gap * 1000 < total) return (false, 0); // < 0.1%: not worth moving the price
+        amountIn = zeroForOne ? SleeveMath.toToken0(gap, a.sqrtOracle) : gap;
+    }
+
+    /// @dev Largest WAD scale such that `need · scale` fits in `avail` minus a few wei of round-up margin.
+    function _fit(uint256 avail, uint256 need, uint256 n) private pure returns (uint256) {
+        if (need == 0) return WAD;
+        uint256 margin = 2 * n + 2;
+        return FixedPointMathLib.min(WAD, (avail > margin ? avail - margin : 0).mulDiv(WAD, need));
+    }
+
+    /// @dev Adds `L` to slice `i` and snapshots its start amounts at the ORACLE price.
+    function _add(
         IPoolManager pm,
         PoolKey storage key,
         INoRegretHook.Curator storage c,
         uint256 i,
         uint128 L,
-        uint160 oracleP,
-        uint256 nextEpoch
-    ) public returns (uint256 spent0, uint256 spent1) {
-        int24 lo = c.tickLower;
-        int24 hi = c.tickUpper;
-        (BalanceDelta delta,) =
-            pm.modifyLiquidity(key, ModifyLiquidityParams(lo, hi, int256(uint256(L)), bytes32(i)), "");
-        spent0 = uint256(-int256(delta.amount0()));
-        spent1 = uint256(-int256(delta.amount1()));
+        DeployArgs memory a
+    ) private {
+        (BalanceDelta delta,) = pm.modifyLiquidity(
+            key, ModifyLiquidityParams(c.tickLower, c.tickUpper, int256(uint256(L)), bytes32(i)), ""
+        );
+        a.avail0 -= uint256(-int256(delta.amount0()));
+        a.avail1 -= uint256(-int256(delta.amount1()));
         c.liquidity = L;
-        _snapshot(c, oracleP, nextEpoch, i);
+        _snapshot(c, a.sqrtOracle, a.nextEpoch, i);
     }
 
     function _snapshot(INoRegretHook.Curator storage c, uint160 p, uint256 nextEpoch, uint256 i) private {
