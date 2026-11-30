@@ -16,9 +16,12 @@ import {MockOracle} from "../../src/oracle/MockOracle.sol";
 import {NoRegretLens} from "../../src/periphery/NoRegretLens.sol";
 import {NoRegretRouter} from "../../src/periphery/NoRegretRouter.sol";
 import {NoRegretFixture} from "../utils/NoRegretFixture.sol";
+import {EasyPosm} from "../utils/libraries/EasyPosm.sol";
+import {IPositionManager} from "@uniswap/v4-periphery/src/interfaces/IPositionManager.sol";
 
 contract NoRegretHookTest is NoRegretFixture {
     using StateLibrary for *;
+    using EasyPosm for IPositionManager;
 
     /*////////////////////////////// INIT //////////////////////////////*/
 
@@ -419,6 +422,29 @@ contract NoRegretHookTest is NoRegretFixture {
         assertLt(_c(1).lastScore, 0, "narrow range lost vs hodl");
         assertEq(hook.balanceOf(curatorA), 0, "no performance fee below the high-water mark");
         assertEq(_c(1).highWaterMark, 1e18);
+    }
+
+    /// The roll rebalances a lopsided inventory with a bounded self-swap against the rest of the pool.
+    function test_roll_rebalancesInventoryAgainstExternalLiquidity() public {
+        // third-party liquidity around the price (the "rest of the market")
+        positionManager.mint(
+            key, -3000, 3000, 20_000 ether, type(uint128).max, type(uint128).max, address(this), block.timestamp, ""
+        );
+        _deposit(alice, 0, 100 ether); // token1 only: the full-range benchmark needs both tokens
+        _roll();
+        (uint256 i0, uint256 i1) = hook.idleBalances();
+        uint256 idleValue = i0 * 1 + i1; // price ~1
+        assertLt(idleValue, hook.totalValue() / 10, "most of the one-sided deposit was deployed after the swap");
+        assertGt(_c(0).liquidity, 0);
+        assertLe(_spotTick() < 0 ? -_spotTick() : _spotTick(), 50, "swap stayed within maxRollDeviationTicks/2");
+    }
+
+    function test_roll_withoutExternalLiquidity_keepsExcessIdle() public {
+        _deposit(alice, 0, 100 ether);
+        _roll(); // nothing to trade against -> no swap; the excess token waits as claims
+        (uint256 i0, uint256 i1) = hook.idleBalances();
+        assertEq(i0, 0);
+        assertApproxEqAbs(i1, 100 ether, 1e12);
     }
 
     /*//////////////////////////// WITHDRAW ////////////////////////////*/

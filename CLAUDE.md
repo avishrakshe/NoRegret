@@ -49,6 +49,12 @@ script/00..04, deployments/<chainId>.json, agents/ (TS+viem), web/ (Next.js), do
 Conventional commits, push after each green milestone, never force-push. `forge build && forge test` before commit.
 Never invent addresses/numbers/tx hashes. Custom errors, NatSpec, CEI, onlyPoolManager, nonReentrant, bounded loops.
 
+## Status (2026-12-01)
+- Done: contracts (hook 23.3 KB + SliceLib/Hedge/CuratedFee/SleeveMath), 101 tests (unit/fuzz/invariant/attacks/sim), src coverage 98.8% lines, CI green,
+  backtest + charts, deploy script (fork-simulated OK), agents, web dApp, docs.
+- Builds use legacy codegen (fast, ~15 s). via_ir is NOT needed; keep it off. Hook owner is a constructor arg (CREATE2 factory is msg.sender).
+- Pending: broadcast deployment + live epochs (needs funded deployer), then README Deployments section + tx hashes.
+
 ## Blocked on Avish
 - Fund the generated deployer **0x58463B3d4E49AF6909c6F8f53b4B0fbEb9733f37** with Unichain Sepolia ETH
   (faucet, or bridge Sepolia ETH). Key is in local `.env` only.
