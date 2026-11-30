@@ -1,0 +1,44 @@
+[profile.default]
+bytecode_hash = "none"
+evm_version = "cancun"
+ffi = false
+fs_permissions = [
+  { access = "read-write", path = ".forge-snapshots/" },
+  { access = "read-write", path = "sim/out/" },
+  { access = "read-write", path = "deployments/" },
+  { access = "read", path = "./" },
+]
+libs = ["lib"]
+out = "out"
+solc_version = "0.8.30"
+src = "src"
+optimizer = true
+optimizer_runs = 200
+via_ir = false
+gas_reports = ["NoRegretHook"]
+
+[fuzz]
+runs = 512
+
+[invariant]
+runs = 64
+depth = 40
+fail_on_revert = false
+
+[profile.ci.fuzz]
+runs = 1024
+
+[profile.ci.invariant]
+runs = 128
+depth = 50
+
+[fmt]
+line_length = 120
+sort_imports = true
+
+[lint]
+exclude_lints = ["screaming-snake-case-immutable", "screaming-snake-case-const"]
+lint_on_build = false
+
+[rpc_endpoints]
+unichain_sepolia = "${UNICHAIN_SEPOLIA_RPC_URL}"
