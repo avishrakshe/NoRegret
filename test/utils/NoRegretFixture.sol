@@ -88,7 +88,7 @@ abstract contract NoRegretFixture is BaseTest {
         internal
         returns (NoRegretHook h)
     {
-        deployCodeTo("NoRegretHook.sol:NoRegretHook", abi.encode(poolManager, o, cfg), at);
+        deployCodeTo("NoRegretHook.sol:NoRegretHook", abi.encode(poolManager, o, address(this), cfg), at);
         h = NoRegretHook(at);
     }
 

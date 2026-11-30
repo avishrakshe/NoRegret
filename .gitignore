@@ -1,6 +1,6 @@
 # Compiler files
 cache/
-out/
+/out/
 
 # Broadcast logs: keep real deployments, ignore local + dry runs
 !/broadcast

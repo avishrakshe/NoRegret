@@ -1,0 +1,46 @@
+{
+  "epochs": 64,
+  "regimeSwitchAtEpoch": 33,
+  "cumulativeExcessVsHodl": {
+    "noRegret": 0.016498929560336006,
+    "passiveOnly": -0.0005631435276008955,
+    "equalWeight": -0.0032179228277652034,
+    "bestSingleInHindsight": {
+      "curator": "Trend jumper (narrow, overshoots)",
+      "value": 0.022692437172257364
+    },
+    "perCurator": {
+      "Passive full-range (benchmark)": -0.0005631435276008955,
+      "Momentum (wide)": -0.006558443986131386,
+      "Mean-reversion (narrow)": -0.028442540969585883,
+      "Trend jumper (narrow, overshoots)": 0.022692437172257364
+    }
+  },
+  "regretVsBestInHindsight": 0.006193507611921358,
+  "finalNavOverHodl": 0.9634863312505919,
+  "finalAllocation": {
+    "Passive full-range (benchmark)": 0.07637898733693317,
+    "Momentum (wide)": 0.07637898733693317,
+    "Mean-reversion (narrow)": 0.7,
+    "Trend jumper (narrow, overshoots)": 0.14724202532613367
+  },
+  "finalCuratedFeePips": 2500,
+  "perRegime": {
+    "trend": {
+      "noRegret": -0.012423749002978537,
+      "Passive full-range (benchmark)": -0.0017610084391528062,
+      "Momentum (wide)": -0.02047991278877977,
+      "Mean-reversion (narrow)": -0.08610627011064396,
+      "Trend jumper (narrow, overshoots)": -0.008974004533043345
+    },
+    "range": {
+      "noRegret": 0.028922678563314538,
+      "Passive full-range (benchmark)": 0.0011978649115519109,
+      "Momentum (wide)": 0.013921468802648383,
+      "Mean-reversion (narrow)": 0.05766372914105809,
+      "Trend jumper (narrow, overshoots)": 0.0316664417053007
+    }
+  },
+  "maxIdleShareOfNav": 0.29348830450480373,
+  "meanIdleShareOfNav": 0.0517034560118975
+}

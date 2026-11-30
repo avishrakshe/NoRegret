@@ -234,6 +234,7 @@ contract SimulationTest is NoRegretFixture {
     /*////////////////////////////// RUN //////////////////////////////*/
 
     function test_simulation_regimeSwitch() public {
+        vm.createDir("sim/out", true);
         vm.writeFile(OUT, "");
         vm.writeLine(OUT, _header());
         _roll(); // bootstrap epoch: deploy trial slices

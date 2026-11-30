@@ -104,8 +104,9 @@ contract NoRegretHook is BaseHook, IUnlockCallback, ERC20, ReentrancyGuardTransi
 
     /// @param _manager The v4 PoolManager.
     /// @param _oracle Price oracle (token1 per token0).
+    /// @param _owner May initialise the pool once and pause deposits (explicit: the hook is deployed via CREATE2).
     /// @param cfg Immutable strategy and safety parameters.
-    constructor(IPoolManager _manager, IPriceOracle _oracle, Config memory cfg) BaseHook(_manager) {
+    constructor(IPoolManager _manager, IPriceOracle _oracle, address _owner, Config memory cfg) BaseHook(_manager) {
         if (
             cfg.epochLength == 0 || cfg.maxOracleAge == 0 || cfg.minWidthTicks <= 0 || cfg.maxCenterDeviationTicks <= 0
                 || cfg.maxRollDeviationTicks <= 0 || cfg.maxDepositDeviationTicks <= 0 || cfg.minFee > cfg.defaultFee
@@ -114,7 +115,7 @@ contract NoRegretHook is BaseHook, IUnlockCallback, ERC20, ReentrancyGuardTransi
                 || uint256(cfg.etaWad) * cfg.clipWad > 20 * WAD * WAD || cfg.minWeightWad > WAD / MAX_CURATORS
         ) revert InvalidConfig();
         oracle = _oracle;
-        owner = msg.sender;
+        owner = _owner;
         _config = cfg;
     }
 
