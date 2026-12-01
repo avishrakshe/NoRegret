@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { EpochScrubber } from "@/components/EpochScrubber";
 import type { Slab } from "@/components/LiquidityScene";
@@ -29,10 +29,11 @@ const DEMO: Slab[] = [
 export default function Home() {
   const p = usePool();
   const cur = useCurators();
-  const rows = (cur.data?.[0]?.result ?? []) as unknown as CRow[];
+  const raw = cur.data?.[0]?.result;
   const spot = p.spot?.[1] ?? 0;
 
   const slabs: Slab[] = useMemo(() => {
+    const rows = (raw ?? []) as unknown as CRow[];
     const live = rows.filter((r) => r.c.active && r.c.alloc > 0n);
     if (live.length === 0) return DEMO;
     // true capital density: capital / width in ticks (full range is spread over ~1.77M ticks, so it is a thin layer)
@@ -47,7 +48,7 @@ export default function Home() {
       color: SERIES_HEX[Number(r.id)],
       share: Number(r.c.alloc) / 1e18,
     }));
-  }, [rows]);
+  }, [raw]);
 
   return (
     <>
@@ -94,7 +95,7 @@ export default function Home() {
             ))}
           </div>
           <div className="pointer-events-none absolute bottom-3 left-0 right-0 flex justify-between whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--color-paper-2)]">
-            <span>{deployed && rows.length ? "● live · Unichain Sepolia" : "○ demo layout"}</span>
+            <span>{deployed && (raw as unknown as CRow[] | undefined)?.length ? "● live · Unichain Sepolia" : "○ demo layout"}</span>
             <span>taller = more capital per tick</span>
           </div>
         </div>
@@ -189,16 +190,21 @@ function Ticker({ p, curators }: { p: ReturnType<typeof usePool>; curators: numb
 function LivePool({ p }: { p: ReturnType<typeof usePool> }) {
   const { mutateAsync, data: hash, isPending } = useWriteContract();
   const receipt = useWaitForTransactionReceipt({ hash });
-  const [tick, setTick] = useState(0);
+  // countdown: remember the on-chain deadline, and only set state from the 1 s ticker (no setState inside effects)
+  const deadline = useRef<number | undefined>(undefined);
+  const [left, setLeft] = useState<number | undefined>(undefined);
   useEffect(() => {
-    const id = setInterval(() => setTick((n) => n + 1), 1000);
+    if (p.untilRoll !== undefined) deadline.current = Date.now() / 1000 + Number(p.untilRoll);
+  }, [p.untilRoll]);
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (deadline.current !== undefined) setLeft(Math.max(0, Math.round(deadline.current - Date.now() / 1000)));
+    }, 1000);
     return () => clearInterval(id);
   }, []);
-  useEffect(() => setTick(0), [p.untilRoll]);
   useEffect(() => {
     if (receipt.isSuccess) p.refetch();
   }, [receipt.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
-  const left = p.untilRoll === undefined ? undefined : Math.max(0, Number(p.untilRoll) - tick);
 
   const stats = [
     { label: <Term tip="Net asset value: everything the vault owns (positions, uncollected fees, idle tokens), valued at the outside oracle price, in nrUSD.">Vault value</Term>, value: p.nav !== undefined ? Number(p.nav) / 1e18 : undefined, dec: 2 },
