@@ -29,7 +29,7 @@ export async function runCurator(name: string, envKey: string, strategy: Strateg
         const d = await strategy(history, t);
         const [lo, hi] = mandateRange(d.centre, d.half, t);
         const hash = await w.writeContract({ address: addr.hook, abi: hookAbi, functionName: "proposeRange", args: [BigInt(id), lo, hi, d.fee] });
-        await publicClient.waitForTransactionReceipt({ hash });
+        await publicClient.waitForTransactionReceipt({ hash, timeout: 90_000 });
         logTx(name, `proposeRange [${lo}, ${hi}] fee=${d.fee}`, hash, { oracleTick: t, why: d.why });
         if (opts.once) return;
       }

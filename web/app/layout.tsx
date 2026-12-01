@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Instrument_Serif, JetBrains_Mono } from "next/font/google";
+import { SmoothScroll } from "@/components/motion";
 import { Nav } from "@/components/Nav";
 import { Providers } from "@/components/Providers";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const serif = Instrument_Serif({ variable: "--font-instrument-serif", subsets: ["latin"], weight: "400", style: ["normal", "italic"] });
+const sans = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
+const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "NoRegret — the pool that learns who should manage it",
@@ -15,15 +17,24 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="en" className={`${serif.variable} ${sans.variable} ${mono.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">
         <div className="aurora" aria-hidden />
+        <div className="grain" aria-hidden />
         <Providers>
-          <Nav />
-          <main className="mx-auto w-full max-w-6xl px-5 pb-24 pt-8">{children}</main>
-          <footer className="mx-auto max-w-6xl px-5 pb-10 text-xs text-[var(--color-ink2)]">
-            UHI11 Hookathon · Uniswap v4 hook on Unichain Sepolia · testnet tokens & a mock oracle — not financial advice.
-          </footer>
+          <SmoothScroll>
+            <Nav />
+            <main className="mx-auto w-full max-w-7xl px-5 pb-24 pt-6">{children}</main>
+            <footer className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-6 border-t border-[var(--color-line)] px-5 py-12">
+              <div className="display text-5xl md:text-7xl">
+                No<span className="italic text-[var(--color-lime)]">Regret</span>
+              </div>
+              <div className="max-w-sm text-xs leading-relaxed text-[var(--color-paper-2)]">
+                UHI11 Hookathon · Uniswap v4 hook on Unichain Sepolia. Testnet tokens and a mock oracle — not financial
+                advice. Built by Avish Rakshe.
+              </div>
+            </footer>
+          </SmoothScroll>
         </Providers>
       </body>
     </html>

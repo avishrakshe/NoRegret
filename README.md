@@ -128,13 +128,46 @@ NAV equals an independent recomputation; rolls never fail under arbitraged flow.
 
 ## Deployments
 
-| | Address |
+**Live on Unichain Sepolia (chain 1301)** — explorer: [sepolia.uniscan.xyz](https://sepolia.uniscan.xyz). Uniswap v4
+addresses come from the [official feed](https://developers.uniswap.org/deployments.json) and were verified on-chain
+([`deployments/1301.json`](deployments/1301.json)); ours are in [`deployments/1301.noregret.json`](deployments/1301.noregret.json).
+
+| Contract | Address |
 |---|---|
-| Chain | Unichain Sepolia (1301) — Uniswap addresses from the [official feed](https://developers.uniswap.org/deployments.json), verified on-chain: [`deployments/1301.json`](deployments/1301.json) |
-| NoRegret | **Pending** — see [`deployments/1301.noregret.json`](deployments) once broadcast. The full deployment has been simulated on a fork of Unichain Sepolia (22.8M gas). |
+| **NoRegretHook** (hook + nrLP vault) | [`0xCf5fddD2A0d2AEd90fc7DB38c55FB0c5aB38A080`](https://sepolia.uniscan.xyz/address/0xCf5fddD2A0d2AEd90fc7DB38c55FB0c5aB38A080) |
+| SliceLib · Hedge · CuratedFee (linked libraries) | [`0x23702d70…`](https://sepolia.uniscan.xyz/address/0x23702d706ff6690c03ceab04b77747c2209ee42a) · [`0x99aa6bd5…`](https://sepolia.uniscan.xyz/address/0x99aa6bd5913ecc5e7d371c56dcbed04db7ff59f9) · [`0x89b8c237…`](https://sepolia.uniscan.xyz/address/0x89b8c2379f8f234d4901adc5e587dbf81056683a) |
+| NoRegretRouter (Permit2) · NoRegretLens | [`0x2857B187…`](https://sepolia.uniscan.xyz/address/0x2857B187D9EEa63aD1E4D4F129aeCe57f6c7Cbb5) · [`0xB321d358…`](https://sepolia.uniscan.xyz/address/0xB321d35876f68f237fd4507FF9c0687B83C757B7) |
+| MockOracle · nrETH · nrUSD (test tokens) | [`0x8Fe6D2c1…`](https://sepolia.uniscan.xyz/address/0x8Fe6D2c167Ee71Cb2C23EaD884fa6Ba0FEd37C02) · [`0x5FC832C5…`](https://sepolia.uniscan.xyz/address/0x5FC832C522BB10c28381d6d574e5AD746958639F) · [`0x6b9bFd24…`](https://sepolia.uniscan.xyz/address/0x6b9bFd245AF46697F87898201608146820D4aA5C) |
+| Pool | PoolId `0x674feba0aba0e26d4574c33c1b7c7df07131e975a5a2de91717a189ec628e944` (dynamic fee, tick spacing 60) |
+
+**Live epochs rolled by the keeper bot** (10-minute epochs; agents re-propose ranges between them; full log in
+[`agents/logs/txs.jsonl`](agents/logs/txs.jsonl)):
+
+| Event | Transaction |
+|---|---|
+| Hook deployed via CREATE2 (mined flags address) | [`0x77c7e98e…`](https://sepolia.uniscan.xyz/tx/0x77c7e98e04bc8b60b9deb1da0d9cc44ad38d5ab490ad5e88f7e9191c15e72afb) |
+| `initializePool` (hook creates its own pool) | [`0x330b93b5…`](https://sepolia.uniscan.xyz/tx/0x330b93b5082ff6638cf273545af993e9d59cda75d78499e38993cd1714ae11a4) |
+| Bootstrap roll → epoch 1 | [`0x2f6765b3…`](https://sepolia.uniscan.xyz/tx/0x2f6765b361e7e58965a56956b42272e86718db29e29459688c875cf43cf6fc7c) |
+| Roll → epoch 2 (first live scoring; 1.37M gas) | [`0x40b9bac4…`](https://sepolia.uniscan.xyz/tx/0x40b9bac4267651547bfc7b197f4fe2db73f86ee97005f2aab58c9c2f7df7d22b) |
+| Roll → epoch 3 | [`0x0ffbab84…`](https://sepolia.uniscan.xyz/tx/0x0ffbab8448de8cebbade8dd0c00af57603d88f73a88450b06c4c2e2a56b6869f) |
+| Roll → epoch 4 | [`0x2800a216…`](https://sepolia.uniscan.xyz/tx/0x2800a216bdca7de0353c4f36ae940a7b98c99465dea1b3dcfd4d3714ad0c2484) |
+| Agent `proposeRange` examples (mean-reversion, momentum) | [`0xa8e28fe6…`](https://sepolia.uniscan.xyz/tx/0xa8e28fe6d19c2169471d040400e48af89f798e947055c0a4bfd7af0bec9bba62) · [`0xa1c8f94f…`](https://sepolia.uniscan.xyz/tx/0xa1c8f94f824acfaa7a5ebf67c4d52e59d9c804e93927c6c947c708abf721ee11) |
+
+After the first three live epochs (a mean-reverting test market), the mean-reversion agent led on cumulative excess
+return vs holding (+0.41%) and its capital share had grown from the 10% trial slice to 12.2%, with the passive
+benchmark at the 70% cap — the same direction as the backtest, on a much shorter horizon.
 
 Testnet uses `MockOracle` with an admin price pusher (the keeper bot) because there is no maintained price feed for our
 test tokens; production would use [`ChainlinkOracleAdapter`](src/oracle/ChainlinkOracleAdapter.sol) (tested).
+
+## The dApp
+
+`web/` (Next.js 16, wagmi 3, React Three Fiber, motion, Lenis): an editorial, dark "Ink & Phosphor" design
+(Instrument Serif · Bricolage Grotesque · JetBrains Mono) built to be understood in one scroll:
+a **live 3D liquidity landscape** of the pool (one lane per curator, height = capital per tick, a light-plane at the
+current price), a four-step plain-language explainer, an **interactive 64-day backtest scrubber** that animates capital
+moving between curators, hover definitions for every piece of jargon, the live leaderboard with on-chain history,
+deposit/withdraw (with a test-token faucet) and a trade panel. No backend: everything is read from chain.
 
 ## Run it
 

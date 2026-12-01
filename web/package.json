@@ -1,33 +1,39 @@
 {
-    "name":  "web",
-    "version":  "0.1.0",
-    "private":  true,
-    "scripts":  {
-                    "dev":  "next dev",
-                    "build":  "next build",
-                    "start":  "next start",
-                    "lint":  "eslint",
-                    "predev":  "node scripts/sync.mjs",
-                    "prebuild":  "node scripts/sync.mjs"
-                },
-    "dependencies":  {
-                         "@tanstack/react-query":  "^5.108.4",
-                         "next":  "16.4.6",
-                         "react":  "19.3.0",
-                         "react-dom":  "19.3.0",
-                         "recharts":  "^3.11.3",
-                         "viem":  "^2.58.8",
-                         "wagmi":  "^3.7.11"
-                     },
-    "devDependencies":  {
-                            "@tailwindcss/turbopack":  "4.3.3",
-                            "@types/node":  "^20",
-                            "@types/react":  "^19",
-                            "@types/react-dom":  "^19",
-                            "eslint":  "^9",
-                            "eslint-config-next":  "16.4.6",
-                            "tailwindcss":  "4.3.3",
-                            "typescript":  "^5"
-                        },
-    "packageManager":  "pnpm@11.25.0"
+    "name": "web",
+    "version": "0.1.0",
+    "private": true,
+    "scripts": {
+        "dev": "next dev",
+        "build": "next build",
+        "start": "next start",
+        "lint": "eslint",
+        "predev": "node scripts/sync.mjs",
+        "prebuild": "node scripts/sync.mjs"
+    },
+    "dependencies": {
+        "@react-three/drei": "^10.7.9",
+        "@react-three/fiber": "^9.8.2",
+        "@tanstack/react-query": "^5.108.4",
+        "lenis": "^1.3.29",
+        "motion": "^14.14.0",
+        "next": "16.4.6",
+        "react": "19.3.0",
+        "react-dom": "19.3.0",
+        "recharts": "^3.11.3",
+        "three": "^0.187.0",
+        "viem": "^2.58.8",
+        "wagmi": "^3.7.11"
+    },
+    "devDependencies": {
+        "@tailwindcss/turbopack": "4.3.3",
+        "@types/node": "^20",
+        "@types/react": "^19",
+        "@types/react-dom": "^19",
+        "@types/three": "^0.187.0",
+        "eslint": "^9",
+        "eslint-config-next": "16.4.6",
+        "tailwindcss": "4.3.3",
+        "typescript": "^5"
+    },
+    "packageManager": "pnpm@11.25.0"
 }

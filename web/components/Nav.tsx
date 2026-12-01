@@ -1,43 +1,77 @@
 "use client";
 
+import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { useConnect, useConnection, useDisconnect, useSwitchChain } from "wagmi";
 import { chain } from "@/lib/chain";
 
 const links = [
-  ["/", "Pool"],
-  ["/curators", "Curators"],
-  ["/vault", "Deposit / Withdraw"],
-  ["/swap", "Swap"],
+  ["/", "Overview"],
+  ["/curators", "Leaderboard"],
+  ["/vault", "Deposit"],
+  ["/swap", "Trade"],
   ["/simulation", "Backtest"],
 ] as const;
 
 export function Nav() {
   const path = usePathname();
+  const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-20 border-b border-white/5 bg-[#05060d]/70 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-6xl items-center gap-6 px-5 py-3">
-        <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-          <span className="inline-block h-6 w-6 rounded-lg bg-gradient-to-br from-[var(--color-cyan)] via-[var(--color-violet)] to-[var(--color-pink)]" />
-          <span>NoRegret</span>
+    <header className="sticky top-0 z-40 px-5 pt-4">
+      <div className="glass mx-auto flex max-w-7xl items-center gap-4 rounded-full px-4 py-2.5">
+        <Link href="/" className="flex items-center gap-2 pl-1">
+          <Logo />
+          <span className="display text-2xl">
+            No<span className="italic text-[var(--color-lime)]">Regret</span>
+          </span>
         </Link>
-        <nav className="hidden gap-1 md:flex">
+        <nav className="relative ml-4 hidden gap-1 md:flex">
+          {links.map(([href, label]) => {
+            const active = path === href;
+            return (
+              <Link key={href} href={href} className="relative rounded-full px-4 py-1.5 text-sm">
+                {active && (
+                  <motion.span
+                    layoutId="nav-pill"
+                    className="absolute inset-0 rounded-full bg-[var(--color-paper)]"
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                  />
+                )}
+                <span className={`relative ${active ? "text-[var(--color-ink)]" : "text-[var(--color-paper-2)] hover:text-[var(--color-paper)]"}`}>{label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="ml-auto flex items-center gap-2">
+          <ConnectButton />
+          <button className="btn btn-ghost md:hidden" onClick={() => setOpen((o) => !o)} aria-label="menu">
+            {open ? "✕" : "☰"}
+          </button>
+        </div>
+      </div>
+      {open && (
+        <motion.nav initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} className="glass mx-auto mt-2 grid max-w-7xl gap-1 p-3 md:hidden">
           {links.map(([href, label]) => (
-            <Link
-              key={href}
-              href={href}
-              className={`rounded-lg px-3 py-1.5 text-sm transition ${path === href ? "bg-white/10 text-white" : "text-[var(--color-ink2)] hover:text-white"}`}
-            >
+            <Link key={href} href={href} onClick={() => setOpen(false)} className="rounded-xl px-4 py-2 text-sm hover:bg-white/5">
               {label}
             </Link>
           ))}
-        </nav>
-        <div className="ml-auto">
-          <ConnectButton />
-        </div>
-      </div>
+        </motion.nav>
+      )}
     </header>
+  );
+}
+
+function Logo() {
+  // three stacked "slices" — the product in a mark
+  return (
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden>
+      <rect x="2" y="15" width="22" height="7" rx="3.5" fill="#efe9dc" opacity="0.25" />
+      <rect x="5" y="9" width="16" height="7" rx="3.5" fill="#efe9dc" opacity="0.55" />
+      <rect x="8" y="3" width="10" height="7" rx="3.5" fill="#c6f432" />
+    </svg>
   );
 }
 
@@ -62,6 +96,7 @@ function ConnectButton() {
   }
   return (
     <button className="btn btn-ghost num" onClick={() => disconnect()} title="Disconnect">
+      <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[var(--color-lime)]" />
       {address.slice(0, 6)}…{address.slice(-4)}
     </button>
   );

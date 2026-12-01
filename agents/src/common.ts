@@ -34,13 +34,15 @@ export const addr = {
 };
 
 export const rpc = process.env.UNICHAIN_SEPOLIA_RPC_URL || "https://sepolia.unichain.org";
-export const publicClient = createPublicClient({ chain, transport: http(rpc) });
+// explicit timeout + retries: the public RPC rate-limits, and a hung request must not stall the keeper
+const transport = () => http(rpc, { timeout: 20_000, retryCount: 4, retryDelay: 1_500 });
+export const publicClient = createPublicClient({ chain, transport: transport(), pollingInterval: 2_000 });
 
 export function wallet(envKey: string) {
   const pk = process.env[envKey];
   if (!pk) throw new Error(`missing ${envKey} in .env`);
   const account = privateKeyToAccount(pk as Hex);
-  return createWalletClient({ account, chain, transport: http(rpc) });
+  return createWalletClient({ account, chain, transport: transport() });
 }
 
 export const hookAbi = NoRegretHookAbi;

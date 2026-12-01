@@ -19,7 +19,7 @@ export default function CuratorsPage() {
   const ids = rows.map((r) => Number(r.id));
   const spotTick = pool.spot?.[1];
 
-  const chart = (hist.data ?? []).map((p) => ({ epoch: p.epoch, ...Object.fromEntries(ids.map((i) => [`c${i}`, p.allocs[i] ?? 0])) }));
+  const chart = (hist.data ?? []).filter((p) => Object.keys(p.allocs).length > 0).map((p) => ({ epoch: p.epoch, ...Object.fromEntries(ids.map((i) => [`c${i}`, p.allocs[i] ?? 0])) }));
 
   return (
     <>
@@ -121,7 +121,7 @@ function RangeChart({ rows, spotTick }: { rows: Row[]; spotTick?: number }) {
   const hi = centre + 4000;
   const W = 360;
   const x = (t: number) => ((Math.max(lo, Math.min(hi, t)) - lo) / (hi - lo)) * W;
-  const H = 34 * rows.length + 30;
+  const H = 44 * rows.length + 30;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Curator ranges">
       {rows.map((r, k) => {
@@ -131,10 +131,10 @@ function RangeChart({ rows, spotTick }: { rows: Row[]; spotTick?: number }) {
         const x1 = full ? W : x(r.c.tickUpper);
         return (
           <g key={i}>
-            <rect x={x0} y={10 + k * 34} width={Math.max(2, x1 - x0)} height={18} rx={4} fill={SERIES_HEX[i]} opacity={r.c.alloc > 0n ? 0.9 : 0.3}>
+            <rect x={x0} y={22 + k * 44} width={Math.max(2, x1 - x0)} height={14} rx={4} fill={SERIES_HEX[i]} opacity={r.c.alloc > 0n ? 0.9 : 0.3}>
               <title>{`${CURATOR_NAMES[i] ?? i}: [${r.c.tickLower}, ${r.c.tickUpper}]`}</title>
             </rect>
-            <text x={4} y={10 + k * 34 + 13} fontSize={10} fill="#05060d" fontWeight={600}>
+            <text x={Math.min(Math.max(0, x0), W - 120)} y={16 + k * 44} fontSize={10} fill="#efe9dc" fontFamily="var(--font-jetbrains)">
               {CURATOR_NAMES[i] ?? `#${i}`}
             </text>
           </g>

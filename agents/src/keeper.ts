@@ -18,11 +18,11 @@ async function ensureFunds() {
   for (const t of [addr.token0, addr.token1]) {
     const bal = await publicClient.readContract({ address: t, abi: erc20Abi, functionName: "balanceOf", args: [me] });
     if (bal < parseEther("100000")) {
-      await publicClient.waitForTransactionReceipt({ hash: await w.writeContract({ address: t, abi: erc20Abi, functionName: "mint", args: [me, parseEther("1000000")] }) });
+      await publicClient.waitForTransactionReceipt({ timeout: 90_000, hash: await w.writeContract({ address: t, abi: erc20Abi, functionName: "mint", args: [me, parseEther("1000000")] }) });
     }
     const al = await publicClient.readContract({ address: t, abi: erc20Abi, functionName: "allowance", args: [me, addr.poolSwapTest] });
     if (al < parseEther("1000000")) {
-      await publicClient.waitForTransactionReceipt({ hash: await w.writeContract({ address: t, abi: erc20Abi, functionName: "approve", args: [addr.poolSwapTest, maxUint256] }) });
+      await publicClient.waitForTransactionReceipt({ timeout: 90_000, hash: await w.writeContract({ address: t, abi: erc20Abi, functionName: "approve", args: [addr.poolSwapTest, maxUint256] }) });
     }
   }
 }
@@ -33,7 +33,7 @@ async function swap(zeroForOne: boolean, amountIn: bigint, limitTick: number) {
     address: addr.poolSwapTest, abi: poolSwapTestAbi, functionName: "swap",
     args: [key, { zeroForOne, amountSpecified: -amountIn, sqrtPriceLimitX96: sqrtPriceAtTick(limitTick) }, { takeClaims: false, settleUsingBurn: false }, "0x"],
   });
-  await publicClient.waitForTransactionReceipt({ hash });
+  await publicClient.waitForTransactionReceipt({ hash, timeout: 90_000 });
   return hash;
 }
 
@@ -43,7 +43,7 @@ async function marketStep() {
   const t = await oracleTick();
   if (level === null) level = t;
   const next = MODE === "trend" ? t + 20 + Math.round(15 * gauss()) : t + Math.round(-(t - level) * 0.35 + 45 * gauss());
-  await publicClient.waitForTransactionReceipt({ hash: await w.writeContract({ address: addr.oracle, abi: oracleAbi, functionName: "setTick", args: [next] }) });
+  await publicClient.waitForTransactionReceipt({ timeout: 90_000, hash: await w.writeContract({ address: addr.oracle, abi: oracleAbi, functionName: "setTick", args: [next] }) });
   // noise trader
   const dir = Math.random() < 0.5;
   await swap(dir, parseEther((0.5 + Math.random() * 3).toFixed(3)), dir ? next - 400 : next + 400);
@@ -57,8 +57,9 @@ async function maybeRoll() {
   const left = await publicClient.readContract({ address: addr.hook, abi: hookAbi, functionName: "timeUntilRoll" });
   if (left > 0n) return;
   const hash = await w.writeContract({ address: addr.hook, abi: hookAbi, functionName: "rollEpoch" });
-  const r = await publicClient.waitForTransactionReceipt({ hash });
-  const epoch = await publicClient.readContract({ address: addr.hook, abi: hookAbi, functionName: "epoch" });
+  const r = await publicClient.waitForTransactionReceipt({ hash, timeout: 90_000 });
+  // pin the read to the roll's block: the public RPC is load-balanced and may serve a node that is one block behind
+  const epoch = await publicClient.readContract({ address: addr.hook, abi: hookAbi, functionName: "epoch", blockNumber: r.blockNumber });
   logTx("keeper", `rollEpoch -> epoch ${epoch}`, hash, { gasUsed: r.gasUsed.toString(), status: r.status });
 }
 

@@ -59,16 +59,24 @@ export function useHistory() {
       const latest = await client!.getBlockNumber();
       const rolled: { epoch: number; nav: number; fee: number }[] = [];
       const scored: { epoch: number; id: number; alloc: number; score: number }[] = [];
-      const step = 50_000n;
-      for (let from = deployBlock; from <= latest; from += step) {
-        const to = from + step - 1n > latest ? latest : from + step - 1n;
-        const [r, s] = await Promise.all([
-          client!.getContractEvents({ address: addr.hook, abi: hookAbi, eventName: "EpochRolled", fromBlock: from, toBlock: to }),
-          client!.getContractEvents({ address: addr.hook, abi: hookAbi, eventName: "CuratorScored", fromBlock: from, toBlock: to }),
-        ]);
-        for (const e of r) rolled.push({ epoch: Number(e.args.epoch), nav: Number(e.args.nav) / 1e18, fee: Number(e.args.curatedFee) });
-        for (const e of s)
-          scored.push({ epoch: Number(e.args.epoch), id: Number(e.args.id), alloc: Number(e.args.alloc) / 1e18, score: Number(e.args.scoreWad) / 1e18 });
+      // the public Unichain Sepolia RPC caps eth_getLogs at 1,000 blocks: fetch 999-block windows, 8 at a time
+      const step = 999n;
+      const windows: [bigint, bigint][] = [];
+      for (let from = deployBlock; from <= latest; from += step + 1n) windows.push([from, from + step > latest ? latest : from + step]);
+      for (let k = 0; k < windows.length; k += 8) {
+        const batch = await Promise.all(
+          windows.slice(k, k + 8).map(([fromBlock, toBlock]) =>
+            Promise.all([
+              client!.getContractEvents({ address: addr.hook, abi: hookAbi, eventName: "EpochRolled", fromBlock, toBlock }),
+              client!.getContractEvents({ address: addr.hook, abi: hookAbi, eventName: "CuratorScored", fromBlock, toBlock }),
+            ]),
+          ),
+        );
+        for (const [r, s] of batch) {
+          for (const e of r) rolled.push({ epoch: Number(e.args.epoch), nav: Number(e.args.nav) / 1e18, fee: Number(e.args.curatedFee) });
+          for (const e of s)
+            scored.push({ epoch: Number(e.args.epoch), id: Number(e.args.id), alloc: Number(e.args.alloc) / 1e18, score: Number(e.args.scoreWad) / 1e18 });
+        }
       }
       return rolled.map((p) => {
         const allocs: Record<number, number> = {};
