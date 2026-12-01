@@ -11,6 +11,8 @@ that pool's liquidity. Every epoch the hook scores each slice against simply hol
 and moves capital toward the curators who actually make LPs money, using the Hedge online-learning rule, which has a
 provable regret bound against the best curator in hindsight. Curators never touch funds: they can only submit ranges.**
 
+**Live dApp:** https://noregret-lovat.vercel.app (Unichain Sepolia)
+
 ## The problem
 
 Curated vaults are one of the fastest-growing parts of DeFi, but a depositor cannot verify whether a curator is
@@ -161,6 +163,8 @@ Testnet uses `MockOracle` with an admin price pusher (the keeper bot) because th
 test tokens; production would use [`ChainlinkOracleAdapter`](src/oracle/ChainlinkOracleAdapter.sol) (tested).
 
 ## The dApp
+
+**Live: https://noregret-lovat.vercel.app** (Vercel, project root `web/`, auto-deploys from `main`).
 
 `web/` (Next.js 16, wagmi 3, React Three Fiber, motion, Lenis): an editorial, dark "Ink & Phosphor" design
 (Instrument Serif · Bricolage Grotesque · JetBrains Mono) built to be understood in one scroll:
