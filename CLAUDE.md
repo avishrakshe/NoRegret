@@ -53,7 +53,9 @@ Never invent addresses/numbers/tx hashes. Custom errors, NatSpec, CEI, onlyPoolM
 - Done: contracts (hook 23.3 KB + SliceLib/Hedge/CuratedFee/SleeveMath), 101 tests (unit/fuzz/invariant/attacks/sim), src coverage 98.8% lines, CI green,
   backtest + charts, deploy script (fork-simulated OK), agents, web dApp, docs.
 - Builds use legacy codegen (fast, ~15 s). via_ir is NOT needed; keep it off. Hook owner is a constructor arg (CREATE2 factory is msg.sender).
-- Pending: broadcast deployment + live epochs (needs funded deployer), then README Deployments section + tx hashes.
+- Deployed on Unichain Sepolia (hook 0xCf5fddD2A0d2AEd90fc7DB38c55FB0c5aB38A080), epochs 2–4 rolled live.
+- Web live: https://noregret-lovat.vercel.app — Vercel project `noregret`, Root Directory `web`, auto-deploys on push to
+  `main`. Deploy via git push (don't `vercel deploy` from repo root: it would upload the root `.env`).
 
 ## Blocked on Avish
 - Fund the generated deployer **0x58463B3d4E49AF6909c6F8f53b4B0fbEb9733f37** with Unichain Sepolia ETH
